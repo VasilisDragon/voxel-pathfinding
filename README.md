@@ -1,0 +1,103 @@
+# Voxel pathfinding
+
+A Java 21 library for finding routes across ledges, stairs, pits and overhangs.
+Give it a bounded grid of solid and hazardous cells. It returns a route, or a
+sequence of moves and block placements if you allow building. The JAR has no
+runtime dependencies beyond Java.
+
+I built this planner for [Cairn](https://github.com/VasilisDragon/cairn). After
+seeing other people experiment with the project, I wanted to make it easy to
+try the navigation ideas without setting up a Minecraft client.
+
+## Try the overhang example
+
+Download the [library JAR](https://github.com/VasilisDragon/voxel-pathfinding/releases/download/v0.1.0/voxel-pathfinding-0.1.0.jar)
+and [FindPath.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.1.0/examples/FindPath.java)
+into the same directory. With JDK 21, run
+
+```sh
+java -cp voxel-pathfinding-0.1.0.jar FindPath.java
+```
+
+The first room has a one-move drop. In the second, a single ceiling block
+leaves enough space to stand at the goal but clips your head as you enter.
+The planner takes three moves around the back. [The example](examples/FindPath.java)
+defines both rooms in a few lines and checks the paths.
+
+## Use your own world
+
+Implement [VoxelPerception](src/main/java/io/github/vasilisdragon/voxel/VoxelPerception.java)
+with six inclusive integer bounds and two queries, `isSolid(x, y, z)` and
+`isHazard(x, y, z)`. Keep the grid stable for the duration of each call.
+Y increases upward. A `VoxelCell` marks the feet, with clear space for the
+head one cell above and solid support one cell below. All three cells must
+be in bounds and free of hazards.
+
+```java
+import io.github.vasilisdragon.voxel.*;
+
+class Routes {
+    static void find(VoxelPerception world, VoxelCell start, VoxelCell goal) {
+        var result = VoxelAStar.diagnose(world, start, goal);
+        if (result.routeFound()) {
+            System.out.println(result.route());
+        } else {
+            System.out.println(result.failureReason());
+            System.out.println(result.rejectionCounts());
+        }
+    }
+}
+```
+
+* **Walking.** `VoxelAStar.route(world, start, goal)` returns both endpoints
+  or an empty list on failure. Each move advances one column along X or Z
+  and can climb one cell or drop up to three. The search checks headroom
+  during the move. The horizontal Manhattan estimate counts a forward step
+  and its height change as one move.
+* **Building.** `ConstructiveVoxelAStar.route(world, start, goal, new AgentBuildCapability(2))`
+  allows up to two placements. Budgets range from 0 to 16. Inspect
+  `steps()` for the order of moves and placements. A walk, step or drop
+  costs 1. A bridge or pillar costs 2 and spends one block. The input grid
+  stays unchanged.
+* **Pickup.** `CollectTarget3DPlanner.chooseTarget(world, start, x, y, z)`
+  prefers the nearest reachable cell to an item. `ConstructiveCollectPlanner`
+  takes a build capability as its last argument and prioritizes route cost.
+  Each returns a null `cell()` and a reason if no target was found.
+* **Exploration.** `ExploreFrontierPlanner.plan(world, start, x, z)` looks
+  for at least two blocks of horizontal progress toward a target, even one
+  outside the grid. The default search expands at most 2,048 cells.
+
+Use a local window of known terrain. The walking and building searches may
+explore the whole window. The building search keeps one history per position
+and remaining block count, so it can miss alternatives that depend on earlier
+placements. Treat its plans as candidates. Your application handles execution,
+physics and changes to the world.
+
+## Build and test
+
+```sh
+git clone https://github.com/VasilisDragon/voxel-pathfinding.git
+cd voxel-pathfinding
+./gradlew clean build
+```
+
+On Windows use `.\gradlew.bat`. The wrapper downloads Gradle on first use.
+The build runs the example against the finished JAR, checks generated worlds
+against breadth-first search and Dijkstra, and replays two recorded Cairn
+voxel snapshots offline. JUnit and Gson are test dependencies only.
+
+For a second Gradle project on the same machine, run
+`./gradlew publishToMavenLocal` here first. Then add the following to the
+other project's `build.gradle`.
+
+```groovy
+repositories { mavenLocal() }
+dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.1.0' }
+```
+
+## Origin and license
+
+Extracted and adapted from [Cairn's Fabric client](https://github.com/VasilisDragon/cairn/tree/c7dea4fcea2e0fe3f811f5de9004a343b96c4271/fabric-client)
+by VasilisDragon. This edition includes the [clearance fix](https://github.com/VasilisDragon/cairn/commit/bbf4c5e5a742c0fbd3874ed0e9f01ef06447473d),
+a standalone API, a revised search estimate and a bounded pickup search.
+Released under [AGPL-3.0-only](LICENSE).
