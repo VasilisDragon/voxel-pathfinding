@@ -11,18 +11,43 @@ try the navigation ideas without setting up a Minecraft client.
 
 ## Try the overhang example
 
-Download the [library JAR](https://github.com/VasilisDragon/voxel-pathfinding/releases/download/v0.2.0/voxel-pathfinding-0.2.0.jar)
-and [FindPath.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.2.0/examples/FindPath.java)
+Download the [library JAR](https://github.com/VasilisDragon/voxel-pathfinding/releases/download/v0.3.0/voxel-pathfinding-0.3.0.jar)
+and [FindPath.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.3.0/examples/FindPath.java)
 into the same directory. With JDK 21, run
 
 ```sh
-java -cp voxel-pathfinding-0.2.0.jar FindPath.java
+java -cp voxel-pathfinding-0.3.0.jar FindPath.java
 ```
 
 The first room has a one-move drop. In the second, a single ceiling block
 leaves enough space to stand at the goal but clips your head as you enter.
 The planner takes three moves around the back. [The example](examples/FindPath.java)
 defines both rooms in a few lines and checks the paths.
+
+## Find a shore with a way out
+
+The nearest dry square can leave you stranded. In [FindShore.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.3.0/examples/FindShore.java)
+the planner skips a one-cell island and chooses a farther bank with room to walk onward.
+Save the example beside the JAR and run
+
+```sh
+java -cp voxel-pathfinding-0.3.0.jar FindShore.java
+```
+
+Implement [LocalEgressPerception](src/main/java/io/github/vasilisdragon/voxel/LocalEgressPerception.java)
+to distinguish water from lava. Mark both liquids as hazardous for land traversal.
+Pass the current feet cell, precise Y, grounded and water flags, an optional
+downstream target and any previously rejected exits.
+
+```java
+var result = LocalEgressPlanner.plan(world, feet, y, grounded, touchingWater, target, Set.of());
+```
+
+Check `result.found()` first. The reason `already_standable` means land routing
+can start immediately. A `SETTLE` plan means wait and sample again. Other plans
+give a proposed exit in `anchor()` and waypoints in `path()`. The search examines
+at most 512 cells. A swim can return a verified candidate found before the limit.
+The caller controls movement and confirms a stable landing before resuming.
 
 ## Use your own world
 
@@ -88,7 +113,7 @@ cd voxel-pathfinding
 ```
 
 On Windows use `.\gradlew.bat`. The wrapper downloads Gradle on first use.
-The build runs the example against the finished JAR, checks generated worlds
+The build runs both examples against the finished JAR, checks generated worlds
 against breadth-first search and Dijkstra, and replays two recorded Cairn
 voxel snapshots offline. JUnit and Gson are test dependencies only.
 
@@ -98,7 +123,7 @@ other project's `build.gradle`.
 
 ```groovy
 repositories { mavenLocal() }
-dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.2.0' }
+dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.3.0' }
 ```
 
 ## Origin and license
