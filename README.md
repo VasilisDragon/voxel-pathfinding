@@ -11,12 +11,12 @@ try the navigation ideas without setting up a Minecraft client.
 
 ## Try the overhang example
 
-Download the [library JAR](https://github.com/VasilisDragon/voxel-pathfinding/releases/download/v0.1.0/voxel-pathfinding-0.1.0.jar)
-and [FindPath.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.1.0/examples/FindPath.java)
+Download the [library JAR](https://github.com/VasilisDragon/voxel-pathfinding/releases/download/v0.2.0/voxel-pathfinding-0.2.0.jar)
+and [FindPath.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.2.0/examples/FindPath.java)
 into the same directory. With JDK 21, run
 
 ```sh
-java -cp voxel-pathfinding-0.1.0.jar FindPath.java
+java -cp voxel-pathfinding-0.2.0.jar FindPath.java
 ```
 
 The first room has a one-move drop. In the second, a single ceiling block
@@ -54,6 +54,12 @@ class Routes {
   and can climb one cell or drop up to three. The search checks headroom
   during the move. The horizontal Manhattan estimate counts a forward step
   and its height change as one move.
+* **Checking one move.** Use `VoxelAStar.resolveTraversalMove(world, start, new VoxelCell(1, 0, 0))`
+  to check the next column to the east without planning a whole route.
+  Supply a unit direction along X or Z with zero Y. The planner selects the
+  landing height. Check `move.destination()` before moving. A null destination
+  means the move failed, and `move.reason()` explains why. You can use this
+  to recheck the next step after a terrain change.
 * **Building.** `ConstructiveVoxelAStar.route(world, start, goal, new AgentBuildCapability(2))`
   allows up to two placements. Budgets range from 0 to 16. Inspect
   `steps()` for the order of moves and placements. A walk, step or drop
@@ -92,7 +98,7 @@ other project's `build.gradle`.
 
 ```groovy
 repositories { mavenLocal() }
-dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.1.0' }
+dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.2.0' }
 ```
 
 ## Origin and license

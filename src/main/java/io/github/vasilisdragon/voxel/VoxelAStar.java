@@ -92,17 +92,30 @@ public final class VoxelAStar {
         return new Nav3DRouteDiagnostic(List.of(), "open_exhausted", closed.size(), rejectionCounts);
     }
 
-    static Move resolveTraversalMove(VoxelPerception perception, VoxelCell from, VoxelCell delta) {
+    /**
+     * Resolves one traversal move using the same clearance and hazard checks as {@link #route}.
+     * Supply a horizontal unit vector along X or Z. The target column determines the feet height:
+     * level, one step up, or a drop of at most {@link #MAX_SAFE_DROP} blocks.
+     *
+     * @return a move, or a rejection with reason {@code invalid_request} for null arguments,
+     *         {@code invalid_delta} for any other direction, or a terrain-specific reason
+     */
+    public static Move resolveTraversalMove(VoxelPerception perception, VoxelCell from, VoxelCell delta) {
         if (perception == null || from == null || delta == null) {
             return Move.rejected("invalid_request");
+        }
+        if (delta.y() != 0 || Math.abs((long) delta.x()) + Math.abs((long) delta.z()) != 1) {
+            return Move.rejected("invalid_delta");
         }
         if (!perception.isStandable(from.x(), from.y(), from.z())) {
             return Move.rejected("from_blocked");
         }
-        int x = from.x() + delta.x();
-        int z = from.z() + delta.z();
+        long nextX = (long) from.x() + delta.x();
+        long nextZ = (long) from.z() + delta.z();
+        int x = (int) nextX;
+        int z = (int) nextZ;
         int y = from.y();
-        if (!perception.inBounds(x, y, z)) {
+        if (x != nextX || z != nextZ || !perception.inBounds(x, y, z)) {
             return Move.rejected("out_of_bounds");
         }
         VoxelCell sameLevel = new VoxelCell(x, y, z);
@@ -119,6 +132,9 @@ public final class VoxelAStar {
             return new Move(stepUp, 1, "");
         }
         for (int drop = 1; drop <= MAX_SAFE_DROP; drop++) {
+            if ((long) y - drop <= perception.minY()) {
+                break; // A landing needs a support block below its feet.
+            }
             VoxelCell down = new VoxelCell(x, y - drop, z);
             if (!perception.inBounds(down.x(), down.y(), down.z())) {
                 continue;
@@ -163,7 +179,11 @@ public final class VoxelAStar {
         return new ArrayList<>(reversed);
     }
 
-    record Move(VoxelCell destination, int cost, String reason) {
+    /**
+     * A successful traversal has a feet destination, cost 1 and an empty reason.
+     * A rejected traversal has a null destination, cost 0 and a nonempty reason.
+     */
+    public record Move(VoxelCell destination, int cost, String reason) {
         static Move rejected(String reason) {
             return new Move(null, 0, reason == null || reason.isBlank() ? "rejected" : reason);
         }

@@ -10,13 +10,17 @@ public class FindPath {
         var goal = new VoxelCell(1, 0, 0);
 
         var direct = VoxelAStar.route(new Room(false), start, goal);
-        var detour = VoxelAStar.route(new Room(true), start, goal);
+        var room = new Room(true);
+        VoxelAStar.Move east = VoxelAStar.resolveTraversalMove(room, start, new VoxelCell(1, 0, 0));
+        var detour = VoxelAStar.route(room, start, goal);
         System.out.println("Open ledge    " + direct);
+        System.out.println("Direct move   " + east.reason());
         System.out.println("With overhang " + detour);
 
         // The goal still has room to stand. Entering it from the ledge would
         // hit the ceiling, so the only safe approach is from the back row.
-        if (!direct.equals(List.of(start, goal))
+        if (east.destination() != null || !east.reason().equals("insufficient_clearance")
+            || !direct.equals(List.of(start, goal))
             || !detour.equals(List.of(start, new VoxelCell(0, 0, 1), new VoxelCell(1, 0, 1), goal))) {
             throw new AssertionError("Expected a one-move drop and a three-move detour");
         }

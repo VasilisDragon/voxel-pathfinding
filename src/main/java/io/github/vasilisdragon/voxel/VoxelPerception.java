@@ -31,7 +31,8 @@ public interface VoxelPerception {
     }
 
     default boolean isStandable(int x, int y, int z) {
-        if (!inBounds(x, y, z) || !inBounds(x, y - 1, z) || !inBounds(x, y + 1, z)) {
+        if (y <= minY() || y >= maxY() || !inBounds(x, y, z)
+            || !inBounds(x, y - 1, z) || !inBounds(x, y + 1, z)) {
             return false;
         }
         return isSolid(x, y - 1, z) && !isSolid(x, y, z) && !isSolid(x, y + 1, z)

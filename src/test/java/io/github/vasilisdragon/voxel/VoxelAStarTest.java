@@ -12,6 +12,45 @@ import org.junit.jupiter.api.Test;
 
 class VoxelAStarTest {
     @Test
+    void singleMoveRequiresOneHorizontalUnitAndStaysInBounds() {
+        var world = new TestVoxelWorld(0, 1, 63, 65, 0, 0);
+        world.floor(0, 1, 0, 0, 63);
+        var from = new VoxelCell(0, 64, 0);
+        assertEquals(new VoxelAStar.Move(null, 0, "invalid_request"),
+            VoxelAStar.resolveTraversalMove(world, from, null));
+        for (var delta : List.of(new VoxelCell(0, 0, 0), new VoxelCell(1, 1, 0), new VoxelCell(1, 0, -1),
+                new VoxelCell(0, 0, 2), new VoxelCell(Integer.MIN_VALUE, 0, 0))) {
+            assertEquals(new VoxelAStar.Move(null, 0, "invalid_delta"),
+                VoxelAStar.resolveTraversalMove(world, from, delta), delta.toString());
+        }
+        assertEquals(new VoxelAStar.Move(null, 0, "out_of_bounds"),
+            VoxelAStar.resolveTraversalMove(world, from, new VoxelCell(-1, 0, 0)));
+    }
+
+    @Test
+    void traversalCannotWrapAroundIntegerCoordinates() {
+        int min = Integer.MIN_VALUE;
+        int max = Integer.MAX_VALUE;
+        var world = new TestVoxelWorld(min, max, min, max, min, max);
+        world.support(max, 0, min);
+        world.support(min, 0, min);
+        world.support(max, 0, max);
+        var corner = new VoxelCell(max, 1, min);
+        for (var delta : List.of(new VoxelCell(1, 0, 0), new VoxelCell(0, 0, -1))) {
+            assertEquals(new VoxelAStar.Move(null, 0, "out_of_bounds"),
+                VoxelAStar.resolveTraversalMove(world, corner, delta));
+        }
+
+        world.support(0, min, 0);
+        world.support(1, max - 2, 0);
+        assertEquals(new VoxelAStar.Move(null, 0, "no_traversable_destination"),
+            VoxelAStar.resolveTraversalMove(world, new VoxelCell(0, min + 1, 0), new VoxelCell(1, 0, 0)));
+        world.support(2, max - 1, 0);
+        assertEquals(new VoxelAStar.Move(null, 0, "no_traversable_destination"),
+            VoxelAStar.resolveTraversalMove(world, new VoxelCell(1, max - 1, 0), new VoxelCell(1, 0, 0)));
+    }
+
+    @Test
     void routesAcrossSameLevelTraversal() {
         TestVoxelWorld world = new TestVoxelWorld(0, 4, 63, 66, 0, 0);
         world.floor(0, 4, 0, 0, 63);
@@ -70,10 +109,14 @@ class VoxelAStarTest {
         world.support(1, 64, 0);
         VoxelCell low = new VoxelCell(0, 64, 0);
         VoxelCell high = new VoxelCell(1, 65, 0);
+        var east = new VoxelCell(1, 0, 0);
+        assertEquals(new VoxelAStar.Move(high, 1, ""), VoxelAStar.resolveTraversalMove(world, low, east));
         assertEquals(List.of(low, high), VoxelAStar.route(world, low, high));
         assertEquals(List.of(high, low), VoxelAStar.route(world, high, low));
 
         world.support(0, 66, 0); // Both endpoints still fit, but the moving head clips this block.
+        assertEquals(new VoxelAStar.Move(null, 0, "insufficient_clearance"),
+            VoxelAStar.resolveTraversalMove(world, low, east));
         assertTrue(VoxelAStar.route(world, high, low).isEmpty());
         assertTrue(VoxelAStar.route(world, low, high).isEmpty());
     }
