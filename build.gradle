@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'io.github.vasilisdragon'
-version = '0.3.0'
+version = '0.4.0'
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(21) }
@@ -43,7 +43,12 @@ tasks.register('checkShoreExample', JavaExec) {
     mainClass = 'examples/FindShore.java'
 }
 
-check.dependsOn checkExample, checkShoreExample
+tasks.register('checkTrailExample', JavaExec) {
+    classpath = files(tasks.jar)
+    mainClass = 'examples/RepairTrail.java'
+}
+
+check.dependsOn checkExample, checkShoreExample, checkTrailExample
 
 publishing {
     publications {

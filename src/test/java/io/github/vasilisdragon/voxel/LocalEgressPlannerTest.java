@@ -495,7 +495,7 @@ class LocalEgressPlannerTest {
             world, start, start.y() + 0.2D, grounded, touchingWater, target, excluded);
     }
 
-    private static final class TestWorld implements LocalEgressPerception {
+    static final class TestWorld implements LocalEgressPerception {
         private final int minX;
         private final int maxX;
         private final int minY;

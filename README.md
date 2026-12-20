@@ -11,12 +11,12 @@ try the navigation ideas without setting up a Minecraft client.
 
 ## Try the overhang example
 
-Download the [library JAR](https://github.com/VasilisDragon/voxel-pathfinding/releases/download/v0.3.0/voxel-pathfinding-0.3.0.jar)
-and [FindPath.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.3.0/examples/FindPath.java)
+Download the [library JAR](https://github.com/VasilisDragon/voxel-pathfinding/releases/download/v0.4.0/voxel-pathfinding-0.4.0.jar)
+and [FindPath.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.4.0/examples/FindPath.java)
 into the same directory. With JDK 21, run
 
 ```sh
-java -cp voxel-pathfinding-0.3.0.jar FindPath.java
+java -cp voxel-pathfinding-0.4.0.jar FindPath.java
 ```
 
 The first room has a one-move drop. In the second, a single ceiling block
@@ -26,12 +26,12 @@ defines both rooms in a few lines and checks the paths.
 
 ## Find a shore with a way out
 
-The nearest dry square can leave you stranded. In [FindShore.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.3.0/examples/FindShore.java)
+The nearest dry square can leave you stranded. In [FindShore.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.4.0/examples/FindShore.java)
 the planner skips a one-cell island and chooses a farther bank with room to walk onward.
 Save the example beside the JAR and run
 
 ```sh
-java -cp voxel-pathfinding-0.3.0.jar FindShore.java
+java -cp voxel-pathfinding-0.4.0.jar FindShore.java
 ```
 
 Implement [LocalEgressPerception](src/main/java/io/github/vasilisdragon/voxel/LocalEgressPerception.java)
@@ -48,6 +48,49 @@ can start immediately. A `SETTLE` plan means wait and sample again. Other plans
 give a proposed exit in `anchor()` and waypoints in `path()`. The search examines
 at most 512 cells. A swim can return a verified candidate found before the limit.
 The caller controls movement and confirms a stable landing before resuming.
+
+## Repair a trail you need to walk back
+
+A missing floor block can break a recorded return route. A one-way drop
+might get you past the gap and leave you stranded on the way back.
+[RepairTrail.java](https://raw.githubusercontent.com/VasilisDragon/voxel-pathfinding/v0.4.0/examples/RepairTrail.java)
+takes a side walkway and rejoins at index 2. Save it beside the JAR and run
+
+```sh
+java -cp voxel-pathfinding-0.4.0.jar RepairTrail.java
+```
+
+Use [TrailRepairPlanner](src/main/java/io/github/vasilisdragon/voxel/TrailRepairPlanner.java)
+with the same `LocalEgressPerception` grid as the shore example.
+
+```java
+var gap = TrailRepairPlanner.fillGap(world, lastRecorded, feet, trail);
+var detour = TrailRepairPlanner.rejoin(world, route, blockedIndex, protectedBlocks::contains);
+```
+
+* **Missed observations.** A gap fill avoids every recorded trail cell
+  except the starting cell. Append the connector after dropping its first cell.
+* **Blocked waypoint.** Supply the zero-based index of the blockage. The
+  search starts one cell earlier and considers the next eight waypoints.
+  It prefers the earliest reachable rejoin, then the shortest walk to it.
+  Repeated cells in the prefix or at the blockage stay off limits.
+  Replace the section from `blockedIndex - 1` through `rejoinIndex()`
+  inclusive with `connector()`. The example shows this splice.
+* **Terrain.** Both searches require dry footing and check each step in
+  both directions. They reject lava in the standing column or its known
+  cardinal neighbors. The optional rejoin predicate can veto support, feet
+  or head blocks. To require visible neighbors on a rectangular mining
+  grid, veto the boundary with `c -> c.x() == world.minX() || c.x() == world.maxX()
+  || c.z() == world.minZ() || c.z() == world.maxZ()`.
+
+Endpoints must be within four horizontal Manhattan steps and two levels.
+The search expands at most 128 cells and returns at most eight cells,
+including both endpoints. Pass a final integer to lower the expansion
+limit. Zero or less allows no search. For a rejoin without protected blocks,
+pass `null` before the limit.
+If `found()` is false, inspect `failureReason()` and `expandedCells()`.
+Budget exhaustion returns no partial path. Confirm the route is still
+current before applying the result. The planner never changes your trail.
 
 ## Use your own world
 
@@ -113,7 +156,7 @@ cd voxel-pathfinding
 ```
 
 On Windows use `.\gradlew.bat`. The wrapper downloads Gradle on first use.
-The build runs both examples against the finished JAR, checks generated worlds
+The build runs all three examples against the finished JAR, checks generated worlds
 against breadth-first search and Dijkstra, and replays two recorded Cairn
 voxel snapshots offline. JUnit and Gson are test dependencies only.
 
@@ -123,7 +166,7 @@ other project's `build.gradle`.
 
 ```groovy
 repositories { mavenLocal() }
-dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.3.0' }
+dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.4.0' }
 ```
 
 ## Origin and license
@@ -131,4 +174,5 @@ dependencies { implementation 'io.github.vasilisdragon:voxel-pathfinding:0.3.0' 
 Extracted and adapted from [Cairn's Fabric client](https://github.com/VasilisDragon/cairn/tree/c7dea4fcea2e0fe3f811f5de9004a343b96c4271/fabric-client)
 by VasilisDragon. This edition includes the [clearance fix](https://github.com/VasilisDragon/cairn/commit/bbf4c5e5a742c0fbd3874ed0e9f01ef06447473d),
 a standalone API, a revised search estimate and a bounded pickup search.
+The repair search combines [Cairn’s mining and surface return planners](https://github.com/VasilisDragon/cairn/tree/c58fb6cb310c2563a85c78222e1730f72c07e2c4/fabric-client/src/main/java/com/mcbot/fabricclient).
 Released under [AGPL-3.0-only](LICENSE).
